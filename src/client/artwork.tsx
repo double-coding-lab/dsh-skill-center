@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import type { JSX } from 'react'
 
 import type { SkillGlyph, SkillIcon } from '../shared/types.js'
 

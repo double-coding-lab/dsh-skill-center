@@ -1,6 +1,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { MarkdownText } from '@deepseek-ai/dsh-client-ui-primitives'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import type { JSX } from 'react'
 import { createPortal } from 'react-dom'
 
 import { bindLocale, currentLocale, tr, useLocaleRevision } from './i18n.js'

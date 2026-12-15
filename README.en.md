@@ -9,10 +9,10 @@
 <br>
 
 <div align="center" class="text-center">
-  <a href="https://www.npmjs.com/package/@double-coding/dsh-skill-center"><img alt="npm 0.2.2" src="./assets/readme/badges/npm.svg"></a>
+  <a href="https://www.npmjs.com/package/@double-coding/dsh-skill-center"><img alt="npm 0.3.0" src="./assets/readme/badges/npm.svg"></a>
   <a href="https://github.com/double-coding-lab/dsh-skill-center"><img alt="GitHub: double-coding-lab/dsh-skill-center" src="./assets/readme/badges/github.svg"></a>
   <a href="https://github.com/double-coding-lab/dsh-skill-center/blob/main/LICENSE"><img alt="MIT" src="./assets/readme/badges/mit.svg"></a>
-  <img alt="DSH 0.2.x" src="./assets/readme/badges/dsh.svg">
+  <img alt="DSH 0.2-0.3" src="./assets/readme/badges/dsh.svg">
 </div>
 
 dsh-skill-center is the skill panel for DeepSeek Harness: list local, shared and plugin-provided skills, toggle them on or off, create and import your own, and install from ClawHub.
@@ -79,7 +79,7 @@ The panel, market, detail pages and dialogs follow the Chinese/English switch in
 
 ## Install
 
-Requires DeepSeek Harness 0.2.x. DSH Desktop ships its own runtime; when installing through the `dsh` CLI, use the Node.js version DSH requires.
+Requires DeepSeek Harness `>=0.2.0-rc.1 <0.4.0` (0.2.x / 0.3.x; verified on 0.3.0-rc.2). DSH Desktop ships its own runtime; when installing through the `dsh` CLI, use the Node.js version DSH requires.
 
 ### DSH Desktop
 

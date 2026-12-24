@@ -16,12 +16,35 @@ export const version = pkg.version
 // Optional services resolve lazily: a missing tools/webServer only degrades one surface.
 export const inject = ['skills']
 
-export async function apply(ctx: Context): Promise<() => void> {
+type InjectionHost = {
+  inject?: (deps: string[], callback: (scope: Context) => unknown) => unknown
+}
+
+/** Let Cordis own the optional-service lifetime instead of probing once during apply. */
+function registerWhenAvailable(
+  ctx: Context,
+  service: string,
+  register: (scope: Context) => () => void,
+): () => void {
+  const host = ctx as unknown as InjectionHost
+  if (typeof host.inject === 'function') {
+    host.inject([service], scope => register(scope))
+    return (): void => {}
+  }
+  return register(ctx)
+}
+
+/**
+ * Register every Cordis effect before returning.
+ *
+ * rc.3+ makes `skills.registerProvider()`, slot registrations, and event
+ * listeners create ownership effects. They therefore must run while this
+ * plugin fiber is active; awaiting storage here can resume after disposal and
+ * fail with `cannot create effect on inactive context`.
+ */
+export function apply(ctx: Context): () => void {
   const center = ctx as unknown as SkillCenterContext
   const store = new SkillStore(ctx)
-  await store.ready().catch((error: unknown) => {
-    console.warn('[dsh-skill-center] policy store unavailable', error)
-  })
 
   let registration: ProviderRegistration | undefined
   const deps = {
@@ -36,10 +59,12 @@ export async function apply(ctx: Context): Promise<() => void> {
   }
 
   registration = registerProviders(center, store)
-  const disposeTool = registerCreateTool(ctx as unknown as ToolHost, deps)
-  const disposeRoutes = registerRoutes(ctx, deps, version)
-
-  store.warning && console.warn(`[dsh-skill-center] ${store.warning}`)
+  const disposeTool = registerWhenAvailable(
+    ctx,
+    'tools',
+    scope => registerCreateTool(scope as unknown as ToolHost, deps),
+  )
+  const disposeRoutes = registerWhenAvailable(ctx, 'webServer', scope => registerRoutes(scope, deps, version))
 
   return (): void => {
     try {

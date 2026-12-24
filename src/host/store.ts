@@ -1,4 +1,5 @@
 import { defineDomain, domainTable } from '@deepseek-ai/dsh-storage-domain'
+import type { Domain, KvTable } from '@deepseek-ai/dsh-storage-domain'
 import { z } from 'zod'
 
 import { isSkillName } from './frontmatter.js'
@@ -45,19 +46,10 @@ export interface StorageFace {
   open?: (spec: typeof skillCenterDomain) => Promise<DomainHandle>
 }
 
-export interface DomainHandle {
-  close?: () => Promise<void>
-  table(name: 'policy'): TableHandle<string, PolicyRecord>
-  table(name: 'catalog_installs'): TableHandle<string, CatalogInstall>
-  table(name: 'icon_overrides'): TableHandle<string, IconOverride>
-}
-
-export interface TableHandle<K extends string, V> {
-  get(key: K): V | undefined
-  entries(): IterableIterator<[K, V]>
-  put(key: K, value: V): Promise<void>
-  delete(key: K): Promise<boolean>
-}
+export type DomainHandle = Domain<typeof skillCenterDomain>
+export type PolicyTable = KvTable<string, PolicyRecord>
+export type CatalogTable = KvTable<string, CatalogInstall>
+export type IconTable = KvTable<string, IconOverride>
 
 const DEFAULT_POLICY: PolicyRecord = { version: 1, disabled: [], updatedAt: 0 }
 
@@ -66,6 +58,7 @@ export class SkillStore {
   private domain: DomainHandle | null = null
   private opening: Promise<DomainHandle | null> | null = null
   private readonly ctx: unknown
+  private closed = false
 
   /** True when the policy could not be read; callers must treat every skill as disabled. */
   failClosed = false
@@ -78,6 +71,7 @@ export class SkillStore {
   }
 
   private async open(): Promise<DomainHandle | null> {
+    if (this.closed) return null
     if (this.domain) return this.domain
     if (this.opening) return this.opening
     const opening = this.openOnce()
@@ -109,6 +103,10 @@ export class SkillStore {
     }
     try {
       const domain = await facility.open(skillCenterDomain)
+      if (this.closed) {
+        await domain.close().catch(() => undefined)
+        return null
+      }
       this.domain = domain
       this.writable = true
       this.failClosed = false
@@ -127,21 +125,24 @@ export class SkillStore {
   }
 
   async close(): Promise<void> {
+    this.closed = true
+    const opening = this.opening
+    if (opening) await opening.catch(() => undefined)
     const domain = this.domain
     this.domain = null
     this.opening = null
     if (typeof domain?.close === 'function') await domain.close().catch(() => undefined)
   }
 
-  private policyTable(): TableHandle<string, PolicyRecord> | null {
+  private policyTable(): PolicyTable | null {
     return this.domain ? this.domain.table('policy') : null
   }
 
-  private catalogTable(): TableHandle<string, CatalogInstall> | null {
+  private catalogTable(): CatalogTable | null {
     return this.domain ? this.domain.table('catalog_installs') : null
   }
 
-  private iconTable(): TableHandle<string, IconOverride> | null {
+  private iconTable(): IconTable | null {
     return this.domain ? this.domain.table('icon_overrides') : null
   }
 

@@ -102,12 +102,12 @@ export function registerCreateTool(ctx: ToolHost, deps: OpsDeps): () => void {
           : [],
       })
     },
-    presentCall(args: unknown): { card: 'generic'; title: string; kind: 'write'; rawInput: string } {
+    presentCall(args: unknown): { card: 'generic'; title: string; kind: 'edit'; rawInput: string } {
       const input = (args ?? {}) as { name?: unknown }
       return {
         card: 'generic',
         title: `创建技能 ${String(input.name ?? '')}`.trim(),
-        kind: 'write',
+        kind: 'edit',
         rawInput: String(input.name ?? ''),
       }
     },

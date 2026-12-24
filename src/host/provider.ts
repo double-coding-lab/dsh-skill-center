@@ -1,6 +1,16 @@
 import { promises as fs } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
+import type {
+  SkillCandidate,
+  SkillCatalogSnapshot,
+  SkillDefinition,
+  SkillLookupOptions,
+  SkillProvider,
+  SkillProviderControl,
+  SkillViewOptions,
+} from '@deepseek-ai/dsh-skill'
+
 import { parseSkillDoc } from './frontmatter.js'
 import { groupSkills, scanLocalRoots } from './roots.js'
 import { CREATOR_SKILL_NAME, CREATOR_SKILL_RANK, DISABLED_OVERLAY_RANK } from '../shared/types.js'
@@ -8,48 +18,15 @@ import type { SkillStore } from './store.js'
 
 export const PROVIDER_NAME = 'dsh-skill-center'
 
-interface Invocation {
-  modelInvocable: boolean
-  userInvocable: boolean
+export type ProviderControl = SkillProviderControl
+export type ProviderCandidate = SkillCandidate & {
+  locator: { kind: 'disabled'; name: string } | { kind: 'bundled' }
 }
-
-export interface ProviderControl {
-  signal?: AbortSignal
-  invalidate?: () => void
-}
-
-export interface ProviderCandidate {
-  name: string
-  description: string
-  invocation: Invocation
-  provider: string
-  source: string
-  rank: number
-  path?: string
-  locator?: { kind: 'disabled'; name: string } | { kind: 'bundled' }
-  resourceBase?: { kind: 'directory'; path: string }
-}
-
-export interface ProviderDefinition {
-  name: string
-  description: string
-  invocation: Invocation
-  source: string
-  provider: string
-  content: string
-  path?: string
-  resourceBase?: { kind: 'directory'; path: string }
-}
-
-export interface SkillProvider {
-  name: string
-  list(options?: unknown): Promise<ProviderCandidate[]>
-  get(candidate: ProviderCandidate, options?: unknown): Promise<ProviderDefinition | undefined>
-}
+export type ProviderDefinition = SkillDefinition
 
 export interface SkillsFace {
-  registerProvider(create: (control: ProviderControl) => SkillProvider): () => void
-  snapshot(options?: unknown): Promise<{ skills: { name: string; description?: string; source?: string; provider?: string }[]; complete?: boolean }>
+  registerProvider(create: (control: SkillProviderControl) => SkillProvider): () => void
+  snapshot(options?: SkillViewOptions): Promise<SkillCatalogSnapshot>
 }
 
 export interface AgentLike {
@@ -110,11 +87,12 @@ async function disabledCandidate(name: string, description: string): Promise<Pro
 }
 
 export function createProvider(control: ProviderControl, store: SkillStore): SkillProvider {
-  const registered = (): boolean => true
+  const registered = (): boolean => !control.signal.aborted
   return {
     name: PROVIDER_NAME,
-    async list(): Promise<ProviderCandidate[]> {
+    async list(_options: SkillLookupOptions): Promise<ProviderCandidate[]> {
       try {
+        await store.ready()
         const candidates: ProviderCandidate[] = []
         if (registered()) {
           const disabled = store.failClosed ? new Set(await knownNames()) : store.disabledSet()
@@ -141,8 +119,8 @@ export function createProvider(control: ProviderControl, store: SkillStore): Ski
         return []
       }
     },
-    async get(candidate: ProviderCandidate): Promise<ProviderDefinition | undefined> {
-      const locator = candidate.locator
+    async get(candidate: SkillCandidate, _options: SkillLookupOptions): Promise<ProviderDefinition | undefined> {
+      const locator = candidate.locator as ProviderCandidate['locator'] | undefined
       if (locator?.kind === 'bundled') {
         try {
           const bundled = await readBundled()
@@ -203,12 +181,10 @@ export function registerProviders(ctx: SkillCenterContext, store: SkillStore): P
   const agentRegistrations = new Map<string, () => void>()
   const disposals: (() => void)[] = []
 
-  const create = (control: ProviderControl): SkillProvider => {
+  const create = (control: SkillProviderControl): SkillProvider => {
     const invalidate = control.invalidate
-    if (typeof invalidate === 'function') {
-      invalidators.add(invalidate)
-      control.signal?.addEventListener('abort', () => invalidators.delete(invalidate), { once: true })
-    }
+    invalidators.add(invalidate)
+    control.signal.addEventListener('abort', () => invalidators.delete(invalidate), { once: true })
     return createProvider(control, store)
   }
 

@@ -14,6 +14,7 @@ import { createSkill, deleteSkill, normalizeArchivePath, resetSkillIcon, setSkil
 import { iconFileAt, normalizeCatalogIcon } from '../dist/host/icon.js'
 import { createProvider } from '../dist/host/provider.js'
 import { SkillStore } from '../dist/host/store.js'
+import { apply as applyPlugin } from '../dist/index.js'
 
 let passed = 0
 const failures = []
@@ -105,9 +106,10 @@ await test('unpackPayload rejects unsafe zip paths', () => {
 })
 
 await test('provider publishes 298 overrides and the bundled creator', async () => {
-  const store = { failClosed: false, disabledSet: () => new Set(['legacy-skill']) }
-  const provider = createProvider({}, store)
-  const candidates = await provider.list()
+  const control = { signal: new AbortController().signal, invalidate: () => {} }
+  const store = { ready: async () => {}, failClosed: false, disabledSet: () => new Set(['legacy-skill']) }
+  const provider = createProvider(control, store)
+  const candidates = await provider.list({})
   const disabled = candidates.find(item => item.name === 'legacy-skill')
   assert.ok(disabled)
   assert.equal(disabled.rank, 298)
@@ -120,10 +122,81 @@ await test('provider publishes 298 overrides and the bundled creator', async () 
 })
 
 await test('provider fails closed over every known name when storage is unreadable', async () => {
-  const store = { failClosed: true, disabledSet: () => new Set() }
-  const provider = createProvider({}, store)
-  const names = (await provider.list()).map(item => item.name)
+  const control = { signal: new AbortController().signal, invalidate: () => {} }
+  const store = { ready: async () => {}, failClosed: true, disabledSet: () => new Set() }
+  const provider = createProvider(control, store)
+  const names = (await provider.list({})).map(item => item.name)
   assert.ok(names.includes('skill-center-creator'))
+})
+
+await test('apply registers provider effects before storage can yield or dispose the context', async () => {
+  let active = true
+  let provider
+  let registrations = 0
+  let resolveOpen
+  let closeCalls = 0
+  const open = new Promise(resolve => {
+    resolveOpen = resolve
+  })
+  const rows = new Map()
+  const table = {
+    get: key => rows.get(key),
+    entries: () => rows.entries(),
+    put: async (key, value) => {
+      rows.set(key, value)
+    },
+    delete: async key => rows.delete(key),
+  }
+  const domain = {
+    table: () => table,
+    close: async () => {
+      closeCalls += 1
+    },
+  }
+  const noopDispose = () => {}
+  const services = new Map([
+    ['storageDomain', { open: () => open }],
+    ['tools', { register: () => noopDispose }],
+    ['webServer', { register: () => noopDispose }],
+    ['agents', { list: () => [] }],
+  ])
+  const ctx = {
+    skills: {
+      registerProvider(create) {
+        if (!active) {
+          throw Object.assign(new Error('cannot create effect on inactive context'), { code: 'INACTIVE_EFFECT' })
+        }
+        provider = create({ signal: new AbortController().signal, invalidate: () => {} })
+        registrations += 1
+        return noopDispose
+      },
+      snapshot: async () => ({ skills: [], complete: true }),
+    },
+    get: name => services.get(name),
+    on: () => noopDispose,
+    emit: () => {},
+    effect(fn) {
+      if (!active) {
+        throw Object.assign(new Error('cannot create effect on inactive context'), { code: 'INACTIVE_EFFECT' })
+      }
+      return fn()
+    },
+  }
+
+  const dispose = applyPlugin(ctx)
+  assert.equal(typeof dispose, 'function')
+  assert.equal(registrations, 1)
+  assert.ok(provider)
+
+  active = false
+  resolveOpen(domain)
+  await Promise.resolve()
+  await Promise.resolve()
+  assert.ok((await provider.list({})).some(item => item.name === 'skill-center-creator'))
+
+  dispose()
+  await new Promise(resolve => setTimeout(resolve, 0))
+  assert.equal(closeCalls, 1)
 })
 
 await test('store refuses writes when storage is missing', async () => {

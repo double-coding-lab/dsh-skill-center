@@ -9,10 +9,10 @@
 <br>
 
 <div align="center" class="text-center">
-  <a href="https://www.npmjs.com/package/@double-coding/dsh-skill-center"><img alt="npm 0.3.0" src="./assets/readme/badges/npm.svg"></a>
+  <a href="https://www.npmjs.com/package/@double-coding/dsh-skill-center"><img alt="npm 0.3.1" src="./assets/readme/badges/npm.svg"></a>
   <a href="https://github.com/double-coding-lab/dsh-skill-center"><img alt="GitHub: double-coding-lab/dsh-skill-center" src="./assets/readme/badges/github.svg"></a>
   <a href="https://github.com/double-coding-lab/dsh-skill-center/blob/main/LICENSE"><img alt="MIT" src="./assets/readme/badges/mit.svg"></a>
-  <img alt="DSH 0.2-0.3" src="./assets/readme/badges/dsh.svg">
+  <img alt="DSH 0.3" src="./assets/readme/badges/dsh.svg">
 </div>
 
 dsh-skill-center 是 DeepSeek Harness 的技能面板：查看本机、公共和插件提供的技能，启停、创建、导入，也能从 ClawHub 安装。
@@ -79,7 +79,7 @@ dsh-skill-center 是 DeepSeek Harness 的技能面板：查看本机、公共和
 
 ## 安装
 
-要求：DeepSeek Harness `>=0.2.0-rc.1 <0.4.0`（0.2.x / 0.3.x，在 0.3.0-rc.2 上验证）。DSH Desktop 自带运行环境；用 `dsh` 命令安装时，Node.js 按 DSH 的要求准备。
+要求：DeepSeek Harness `>=0.3.0-rc.5 <0.4.0`（0.3.x，在 0.3.0-rc.5 上验证）。DSH Desktop 自带运行环境；用 `dsh` 命令安装时，Node.js 按 DSH 的要求准备。
 
 ### DSH Desktop
 

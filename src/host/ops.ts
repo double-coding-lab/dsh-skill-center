@@ -4,6 +4,8 @@ import { dirname, join, posix } from 'node:path'
 
 import { unzipSync } from 'fflate'
 
+import type { SkillCatalogSnapshot, SkillDefinition, SkillViewOptions } from '@deepseek-ai/dsh-skill'
+
 import { buildSkillDocument, isSkillName, normalizeSkillName, parseSkillDoc } from './frontmatter.js'
 import { iconRoute, parseDataIcon } from './icon.js'
 import { groupSkills, localRoots, rootKeyOf, scanLocalRoots, toView } from './roots.js'
@@ -177,17 +179,8 @@ interface PluginSkillSummary {
 }
 
 interface AgentSkillsFace {
-  snapshot?: (options?: unknown) => Promise<{ skills: { name: string; description?: string; path?: string }[] }>
-  get?: (name: string, options?: unknown) => Promise<
-    | {
-        name?: string
-        description?: string
-        content?: string
-        path?: string
-        invocation?: { modelInvocable?: boolean; userInvocable?: boolean }
-      }
-    | undefined
-  >
+  snapshot?: (options?: SkillViewOptions) => Promise<SkillCatalogSnapshot>
+  get?: (name: string, options?: SkillViewOptions) => Promise<SkillDefinition | undefined>
 }
 
 function firstAgentSkills(ctx: SkillCenterContext): AgentSkillsFace | undefined {
@@ -199,11 +192,19 @@ async function pluginSkills(ctx: SkillCenterContext, localNames: Set<string>): P
   let skills = firstAgentSkills(ctx)
   if (!skills || typeof skills.snapshot !== 'function') {
     const presets = ctx.get?.('agentPresets') as
-      | { acquireScope?: (id: string) => Promise<{ key: string; [Symbol.asyncDispose]?: () => Promise<void> }>; defaultPreset?: string }
+      | {
+          acquireScope?: (id?: string) => Promise<{ key: object; [Symbol.asyncDispose]?: () => Promise<void> }>
+          defaultId?: string
+          defaultPreset?: string
+        }
       | undefined
-    const presetId = typeof presets?.defaultPreset === 'string' ? presets.defaultPreset : undefined
-    if (presets && typeof presets.acquireScope === 'function' && presetId) {
-      let lease: { key: string; [Symbol.asyncDispose]?: () => Promise<void> } | undefined
+    const presetId = typeof presets?.defaultId === 'string'
+      ? presets.defaultId
+      : typeof presets?.defaultPreset === 'string'
+        ? presets.defaultPreset
+        : undefined
+    if (presets && typeof presets.acquireScope === 'function') {
+      let lease: { key: object; [Symbol.asyncDispose]?: () => Promise<void> } | undefined
       try {
         lease = await presets.acquireScope(presetId)
         const rootSkills = ctx.skills

@@ -90,8 +90,10 @@ export function createProvider(control: ProviderControl, store: SkillStore): Ski
   const registered = (): boolean => !control.signal.aborted
   return {
     name: PROVIDER_NAME,
-    async list(_options: SkillLookupOptions): Promise<ProviderCandidate[]> {
+    async list(options: SkillLookupOptions): Promise<ProviderCandidate[]> {
       try {
+        // DSH 0.4+: when an execution host is the agent's only machine, local-host skills are excluded.
+        if (options.host !== undefined && options.hostIsOnlyMachine === true) return []
         await store.ready()
         const candidates: ProviderCandidate[] = []
         if (registered()) {

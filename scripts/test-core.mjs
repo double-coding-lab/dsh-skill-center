@@ -119,6 +119,11 @@ await test('provider publishes 298 overrides and the bundled creator', async () 
   assert.ok(creator)
   assert.equal(creator.rank, 350)
   assert.equal(creator.invocation.modelInvocable, true)
+
+  const remoteOnly = await provider.list({ host: 'remote-1', hostIsOnlyMachine: true })
+  assert.deepEqual(remoteOnly, [])
+  const localFallback = await provider.list({ hostIsOnlyMachine: true })
+  assert.ok(localFallback.some(item => item.name === 'skill-center-creator'))
 })
 
 await test('provider fails closed over every known name when storage is unreadable', async () => {
